@@ -300,7 +300,7 @@ public class ExpenseControllerTest {
         // Given
         Long nonExistingId = 999L;
 
-        doThrow(new ExpenseNotFoundException("Expense not found using ID: " + nonExistingId))
+        doThrow(new ExpenseNotFoundException("Expense not found with ID: " + nonExistingId))
                 .when(expenseService).deleteExpense(nonExistingId);
 
         // When/Then

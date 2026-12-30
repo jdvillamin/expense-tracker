@@ -4,30 +4,49 @@ import com.isaac.expensetracker.dto.CreateExpenseRequest;
 import com.isaac.expensetracker.dto.ExpenseResponse;
 import com.isaac.expensetracker.dto.UpdateExpenseRequest;
 import com.isaac.expensetracker.exception.ExpenseNotFoundException;
+import com.isaac.expensetracker.model.Expense;
 import com.isaac.expensetracker.model.ExpenseCategory;
 
+import com.isaac.expensetracker.repository.ExpenseRepository;
 import com.isaac.expensetracker.service.impl.ExpenseServiceImpl;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 @DisplayName("Expense Service Unit Tests")
 public class ExpenseServiceImplTest {
 
-    private ExpenseService expenseService;
+    @Mock
+    private ExpenseRepository expenseRepository;
+
+    @InjectMocks
+    private ExpenseServiceImpl expenseService;
+
+    private AutoCloseable closeable;
 
     @BeforeEach
     void setUp() {
-        expenseService = new ExpenseServiceImpl();
+        closeable = MockitoAnnotations.openMocks(this);
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        closeable.close();
     }
 
     @Test
@@ -41,6 +60,19 @@ public class ExpenseServiceImplTest {
                 LocalDate.of(2026, 10, 15)
         );
 
+        when(expenseRepository.save(any(Expense.class)))
+                .thenAnswer(invocation -> {
+                    Expense expense = invocation.getArgument(0);
+
+                    Instant now = Instant.now();
+
+                    expense.setId(1L);
+                    expense.setCreatedAt(now);
+                    expense.setUpdatedAt(now);
+
+                    return expense;
+                });
+
         // When
         ExpenseResponse response = expenseService.createExpense(request);
 
@@ -49,70 +81,40 @@ public class ExpenseServiceImplTest {
         assertNotNull(response.getId());
         assertExpenseMatchesRequest(request, response);
         assertTimestampsInitialized(response);
-    }
 
-    @Test
-    @DisplayName("Create expense should generate unique IDs")
-    void createExpense_shouldGenerateUniqueIds() {
-        // Given
-        CreateExpenseRequest request1 = createValidCreateExpenseRequest(
-                "Chicken Lunch",
-                new BigDecimal("155.00"),
-                ExpenseCategory.FOOD,
-                LocalDate.of(2026, 10, 13)
-        );
-
-        CreateExpenseRequest request2 = createValidCreateExpenseRequest(
-                "BGC to Balibago Bus",
-                new BigDecimal("122.00"),
-                ExpenseCategory.TRANSPORTATION,
-                LocalDate.of(2026, 10, 13)
-        );
-
-        // When
-        ExpenseResponse response1 = expenseService.createExpense(request1);
-        ExpenseResponse response2 = expenseService.createExpense(request2);
-        ExpenseResponse response3 = expenseService.createExpense(request1);
-
-        // Then
-        assertNotNull(response1);
-        assertNotNull(response2);
-        assertNotNull(response3);
-
-        assertNotNull(response1.getId());
-        assertNotNull(response2.getId());
-        assertNotNull(response3.getId());
-
-        Set<Long> ids = new HashSet<>(List.of(
-                response1.getId(),
-                response2.getId(),
-                response3.getId()
-        ));
-
-        assertEquals(3, ids.size());
+        verify(expenseRepository).save(any(Expense.class));
     }
 
     @Test
     @DisplayName("Get all expenses should return all expenses")
     void getAllExpenses_shouldReturnAllExpenses() {
         // Given
-        CreateExpenseRequest request1 = createValidCreateExpenseRequest(
+        Instant now = Instant.now();
+
+        Expense expense1 = createExpense(
+                1L,
                 "Chicken Lunch",
                 new BigDecimal("155.00"),
                 ExpenseCategory.FOOD,
-                LocalDate.of(2026, 10, 13)
+                LocalDate.of(2026, 10, 13),
+                now,
+                now
         );
-
-        CreateExpenseRequest request2 = createValidCreateExpenseRequest(
+        Expense expense2 = createExpense(
+                2L,
                 "BGC to Balibago Bus",
                 new BigDecimal("122.00"),
                 ExpenseCategory.TRANSPORTATION,
-                LocalDate.of(2026, 10, 13)
+                LocalDate.of(2026, 10, 13),
+                now,
+                now
         );
+        List<Expense> expenses = List.of(expense1, expense2);
+
+        when(expenseRepository.findAll())
+                .thenReturn(expenses);
 
         // When
-        ExpenseResponse response1 = expenseService.createExpense(request1);
-        ExpenseResponse response2 = expenseService.createExpense(request2);
         List<ExpenseResponse> responses = expenseService.getAllExpenses();
 
         // Then
@@ -120,36 +122,46 @@ public class ExpenseServiceImplTest {
         assertEquals(2, responses.size());
 
         ExpenseResponse actual1 = responses.stream()
-                .filter(e -> e.getId().equals(response1.getId()))
+                .filter(e -> e.getId().equals(expense1.getId()))
                 .findFirst()
                 .orElseThrow();
 
         ExpenseResponse actual2 = responses.stream()
-                .filter(e -> e.getId().equals(response2.getId()))
+                .filter(e -> e.getId().equals(expense2.getId()))
                 .findFirst()
                 .orElseThrow();
 
-        assertExpenseEquals(response1, actual1);
-        assertExpenseEquals(response2, actual2);
+        assertExpenseResponseMatchesExpense(expense1, actual1);
+        assertExpenseResponseMatchesExpense(expense2, actual2);
+
+        verify(expenseRepository).findAll();
     }
 
     @Test
     @DisplayName("Get expense by ID should return expense")
     void getExpenseById_shouldReturnExpense() {
         // Given
-        CreateExpenseRequest request = createValidCreateExpenseRequest(
+        Long id = 1L;
+        Instant now = Instant.now();
+
+        Expense expense = createExpense(
+                id,
                 "Chicken Lunch",
                 new BigDecimal("155.00"),
                 ExpenseCategory.FOOD,
-                LocalDate.of(2026, 10, 13)
+                LocalDate.of(2026, 10, 13),
+                now,
+                now
         );
 
+        when(expenseRepository.findById(eq(id)))
+                .thenReturn(Optional.of(expense));
+
         // When
-        ExpenseResponse expected = expenseService.createExpense(request);
-        ExpenseResponse actual = expenseService.getExpenseById(expected.getId());
+        ExpenseResponse response = expenseService.getExpenseById(id);
 
         // Then
-        assertExpenseEquals(expected, actual);
+        assertExpenseResponseMatchesExpense(expense, response);
     }
 
     @Test
@@ -158,42 +170,54 @@ public class ExpenseServiceImplTest {
         // Given
         Long nonExistingId = 999L;
 
+        when(expenseRepository.findById(eq(nonExistingId)))
+                .thenReturn(Optional.empty());
+
         // When/Then
-        assertThrows(ExpenseNotFoundException.class, () -> expenseService.getExpenseById(nonExistingId));
+        assertThrows(
+                ExpenseNotFoundException.class,
+                () -> expenseService.getExpenseById(nonExistingId)
+        );
     }
 
     @Test
-    @DisplayName("Update expense should update expense and timestamp")
-    void updateExpense_shouldUpdateExpenseAndTimestamp() {
+    @DisplayName("Update expense should update fields and return updated response")
+    void updateExpense_shouldUpdateFieldsAndReturnUpdatedResponse() {
         // Given
-        CreateExpenseRequest createRequest = createValidCreateExpenseRequest(
+        Long id = 1L;
+        Instant previousCreatedAt = Instant.parse("2026-10-13T10:00:00Z");
+
+        Expense existingExpense = createExpense(
+                id,
                 "Chicken Lunch",
                 new BigDecimal("155.00"),
                 ExpenseCategory.FOOD,
-                LocalDate.of(2026, 10, 13)
+                LocalDate.of(2026, 10, 13),
+                previousCreatedAt,
+                previousCreatedAt
         );
 
-        UpdateExpenseRequest updateRequest = createValidUpdateExpenseRequest(
-                "Beef Lunch",
-                new BigDecimal("200.00"),
-                ExpenseCategory.LEISURE,
+        UpdateExpenseRequest request = createValidUpdateExpenseRequest(
+                "Balibago to BGC Bus",
+                new BigDecimal("122.00"),
+                ExpenseCategory.TRANSPORTATION,
                 LocalDate.of(2026, 10, 15)
         );
 
+        when(expenseRepository.findById(id))
+                .thenReturn(Optional.of(existingExpense));
+
         // When
-        ExpenseResponse createResponse = expenseService.createExpense(createRequest);
-        ExpenseResponse response = expenseService.updateExpense(createResponse.getId(), updateRequest);
+        ExpenseResponse response = expenseService.updateExpense(id, request);
 
         // Then
         assertNotNull(response);
-        assertNotNull(response.getId());
-        assertEquals(createResponse.getId(), response.getId());
-        assertEquals(createResponse.getCreatedAt(), response.getCreatedAt());
-        assertExpenseMatchesRequest(updateRequest, response);
-        assertTimestampsUpdated(createResponse.getUpdatedAt(), response);
+        assertEquals(id, response.getId());
+        assertEquals(previousCreatedAt, response.getCreatedAt());
+        assertExpenseMatchesRequest(request, response);
 
-        ExpenseResponse getResponse = expenseService.getExpenseById(response.getId());
-        assertExpenseEquals(response, getResponse);
+        verify(expenseRepository).findById(id);
+        verify(expenseRepository).flush();
     }
 
     @Test
@@ -208,28 +232,43 @@ public class ExpenseServiceImplTest {
                 LocalDate.of(2026, 10, 14)
         );
 
+        when(expenseRepository.findById(nonExistingId))
+                .thenReturn(Optional.empty());
+
         // When/Then
-        assertThrows(ExpenseNotFoundException.class, () -> expenseService.updateExpense(nonExistingId, updateRequest));
+        assertThrows(
+                ExpenseNotFoundException.class,
+                () -> expenseService.updateExpense(nonExistingId, updateRequest)
+        );
     }
 
     @Test
     @DisplayName("Delete expense should remove expense")
     void deleteExpense_shouldRemoveExpense() {
         // Given
-        CreateExpenseRequest request = createValidCreateExpenseRequest(
+        Long id = 1L;
+        Instant now = Instant.now();
+        Expense existingExpense = createExpense(
+                id,
                 "Chicken Lunch",
                 new BigDecimal("155.00"),
                 ExpenseCategory.FOOD,
-                LocalDate.of(2026, 11, 23)
+                LocalDate.of(2026, 10, 13),
+                now,
+                now
         );
 
+        when(expenseRepository.findById(id))
+                .thenReturn(Optional.of(existingExpense));
+
+        doNothing().when(expenseRepository).delete(existingExpense);
+
         // When
-        ExpenseResponse response = expenseService.createExpense(request);
-        Long id = response.getId();
         expenseService.deleteExpense(id);
 
         // Then
-        assertThrows(ExpenseNotFoundException.class, () -> expenseService.getExpenseById(id));
+        verify(expenseRepository).findById(id);
+        verify(expenseRepository).delete(existingExpense);
     }
 
     @Test
@@ -238,8 +277,17 @@ public class ExpenseServiceImplTest {
         // Given
         Long nonExistingId = 999L;
 
+        when(expenseRepository.findById(nonExistingId))
+                .thenReturn(Optional.empty());
+
         // When/Then
-        assertThrows(ExpenseNotFoundException.class, () -> expenseService.deleteExpense(nonExistingId));
+        assertThrows(
+                ExpenseNotFoundException.class,
+                () -> expenseService.deleteExpense(nonExistingId)
+        );
+
+        verify(expenseRepository).findById(nonExistingId);
+        verify(expenseRepository, never()).delete(any(Expense.class));
     }
 
     private CreateExpenseRequest createValidCreateExpenseRequest(
@@ -270,6 +318,27 @@ public class ExpenseServiceImplTest {
                 .build();
     }
 
+    private Expense createExpense(
+            Long id,
+            String description,
+            BigDecimal amount,
+            ExpenseCategory category,
+            LocalDate expenseDate,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+
+        return Expense.builder()
+                .id(id)
+                .description(description)
+                .amount(amount)
+                .category(category)
+                .expenseDate(expenseDate)
+                .createdAt(createdAt)
+                .updatedAt(updatedAt)
+                .build();
+    }
+
     private void assertExpenseMatchesRequest(
             CreateExpenseRequest expected,
             ExpenseResponse actual
@@ -294,19 +363,20 @@ public class ExpenseServiceImplTest {
         assertEquals(expected.getExpenseDate(), actual.getExpenseDate());
     }
 
-    private void assertExpenseEquals(
-            ExpenseResponse expected,
-            ExpenseResponse actual
+    private void assertExpenseResponseMatchesExpense(
+            Expense expense,
+            ExpenseResponse expenseResponse
     ) {
-        assertNotNull(actual);
+        assertNotNull(expense);
+        assertNotNull(expenseResponse);
 
-        assertEquals(expected.getId(), actual.getId());
-        assertEquals(expected.getDescription(), actual.getDescription());
-        assertEquals(expected.getAmount(), actual.getAmount());
-        assertEquals(expected.getCategory(), actual.getCategory());
-        assertEquals(expected.getExpenseDate(), actual.getExpenseDate());
-        assertEquals(expected.getCreatedAt(), actual.getCreatedAt());
-        assertEquals(expected.getUpdatedAt(), actual.getUpdatedAt());
+        assertEquals(expense.getId(), expenseResponse.getId());
+        assertEquals(expense.getDescription(), expenseResponse.getDescription());
+        assertEquals(expense.getAmount(), expenseResponse.getAmount());
+        assertEquals(expense.getCategory(), expenseResponse.getCategory());
+        assertEquals(expense.getExpenseDate(), expenseResponse.getExpenseDate());
+        assertEquals(expense.getCreatedAt(), expenseResponse.getCreatedAt());
+        assertEquals(expense.getUpdatedAt(), expenseResponse.getUpdatedAt());
     }
 
     private void assertTimestampsInitialized(ExpenseResponse response) {
@@ -314,13 +384,5 @@ public class ExpenseServiceImplTest {
         assertNotNull(response.getUpdatedAt());
 
         assertEquals(response.getCreatedAt(), response.getUpdatedAt());
-    }
-
-    private void assertTimestampsUpdated(Instant before, ExpenseResponse response) {
-        assertNotNull(response.getCreatedAt());
-        assertNotNull(response.getUpdatedAt());
-
-        assertTrue(response.getUpdatedAt().isAfter(response.getCreatedAt()));
-        assertTrue(response.getUpdatedAt().isAfter(before));
     }
 }

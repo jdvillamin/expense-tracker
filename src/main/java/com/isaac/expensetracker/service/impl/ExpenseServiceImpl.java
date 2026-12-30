@@ -5,90 +5,73 @@ import com.isaac.expensetracker.dto.ExpenseResponse;
 import com.isaac.expensetracker.dto.UpdateExpenseRequest;
 import com.isaac.expensetracker.exception.ExpenseNotFoundException;
 import com.isaac.expensetracker.model.Expense;
+import com.isaac.expensetracker.repository.ExpenseRepository;
 import com.isaac.expensetracker.service.ExpenseService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 public class ExpenseServiceImpl implements ExpenseService {
 
-    private final AtomicLong expenseCount = new AtomicLong(0);
+    private final ExpenseRepository expenseRepository;
 
-    private final Map<Long, Expense> expenses = new ConcurrentHashMap<>();
+    public ExpenseServiceImpl(ExpenseRepository expenseRepository) {
+        this.expenseRepository = expenseRepository;
+    }
 
     @Override
     public ExpenseResponse createExpense(CreateExpenseRequest request) {
-        Long id = expenseCount.incrementAndGet();
-        Instant now = Instant.now();
-
         Expense newExpense = Expense.builder()
-                .id(id)
                 .description(request.getDescription())
                 .amount(request.getAmount())
                 .category(request.getCategory())
                 .expenseDate(request.getExpenseDate())
-                .createdAt(now)
-                .updatedAt(now)
                 .build();
 
-        expenses.put(id, newExpense);
+        Expense savedExpense = expenseRepository.save(newExpense);
 
-        return buildResponse(newExpense);
+        return buildResponse(savedExpense);
     }
 
     @Override
     public List<ExpenseResponse> getAllExpenses() {
-        return expenses.values().stream()
+        return expenseRepository.findAll().stream()
                 .map(this::buildResponse)
                 .toList();
     }
 
     @Override
     public ExpenseResponse getExpenseById(Long id) {
-        Expense expense = expenses.get(id);
-
-        if (expense == null) {
-            throw new ExpenseNotFoundException("Expense not found with ID: " + id);
-        }
+        Expense expense = expenseRepository.findById(id)
+                .orElseThrow(() -> new ExpenseNotFoundException("Expense not found with ID: " + id));
 
         return buildResponse(expense);
     }
 
+    @Transactional
     @Override
     public ExpenseResponse updateExpense(Long id, UpdateExpenseRequest request) {
-        Expense original = expenses.get(id);
+        Expense existing = expenseRepository.findById(id)
+                .orElseThrow(() -> new ExpenseNotFoundException("Expense not found with ID: " + id));
 
-        if (original == null) {
-            throw new ExpenseNotFoundException("Expense not found with ID: " + id);
-        }
+        existing.setDescription(request.getDescription());
+        existing.setAmount(request.getAmount());
+        existing.setCategory(request.getCategory());
+        existing.setExpenseDate(request.getExpenseDate());
 
-        Expense updated = Expense.builder()
-                .id(original.getId())
-                .description(request.getDescription())
-                .amount(request.getAmount())
-                .category(request.getCategory())
-                .expenseDate(request.getExpenseDate())
-                .createdAt(original.getCreatedAt())
-                .updatedAt(Instant.now())
-                .build();
+        expenseRepository.flush();
 
-        expenses.put(id, updated);
-
-        return buildResponse(updated);
+        return buildResponse(existing);
     }
 
     @Override
     public void deleteExpense(Long id) {
-        Expense removed = expenses.remove(id);
+        Expense existing = expenseRepository.findById(id)
+                .orElseThrow(() -> new ExpenseNotFoundException("Expense not found with ID: " + id));
 
-        if (removed == null) {
-            throw new ExpenseNotFoundException("Expense not found with ID: " + id);
-        }
+        expenseRepository.delete(existing);
     }
 
     private ExpenseResponse buildResponse(Expense expense) {
