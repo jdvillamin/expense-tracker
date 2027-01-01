@@ -24,6 +24,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 @WebMvcTest(ExpenseController.class)
 @DisplayName("Expense Controller Tests")
@@ -66,6 +68,7 @@ public class ExpenseControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/v1/expenses/" + expectedExpense.getId()))
                 .andExpect(jsonPath("$.id")
                         .value(expectedExpense.getId().intValue()))
                 .andExpect(jsonPath("$.description")
@@ -147,6 +150,23 @@ public class ExpenseControllerTest {
     }
 
     @Test
+    @DisplayName("Get all expenses when empty should return ok")
+    void getAllExpenses_whenEmpty_shouldReturnOk() throws Exception {
+        // Given
+        List<ExpenseResponse> expectedExpenses = List.of();
+
+        when(expenseService.getAllExpenses()).thenReturn(expectedExpenses);
+
+        // When/Then
+        mockMvc.perform(
+                        get("/api/v1/expenses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(expenseService).getAllExpenses();
+    }
+
+    @Test
     @DisplayName("Get expense by ID should return ok")
     void getExpenseById_shouldReturnOk() throws Exception {
         // Given
@@ -196,7 +216,14 @@ public class ExpenseControllerTest {
         // When/Then
         mockMvc.perform(
                         get("/api/v1/expenses/{id}", nonExistingId))
-                .andExpect(status().isNotFound());
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title")
+                        .value("Expense Not Found"))
+                .andExpect(jsonPath("$.status")
+                        .value(404))
+                .andExpect(jsonPath("$.detail")
+                        .value("Expense not found with ID: " + nonExistingId));
 
         verify(expenseService).getExpenseById(eq(nonExistingId));
     }
@@ -273,7 +300,14 @@ public class ExpenseControllerTest {
                         put("/api/v1/expenses/{id}", nonExistingId)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isNotFound());
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title")
+                        .value("Expense Not Found"))
+                .andExpect(jsonPath("$.status")
+                        .value(404))
+                .andExpect(jsonPath("$.detail")
+                        .value("Expense not found with ID: " + nonExistingId));
 
         verify(expenseService).updateExpense(eq(nonExistingId), any(UpdateExpenseRequest.class));
     }
@@ -289,7 +323,8 @@ public class ExpenseControllerTest {
         // When/Then
         mockMvc.perform(
                         delete("/api/v1/expenses/{id}", id))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
 
         verify(expenseService).deleteExpense(eq(id));
     }
@@ -306,7 +341,14 @@ public class ExpenseControllerTest {
         // When/Then
         mockMvc.perform(
                         delete("/api/v1/expenses/{id}", nonExistingId))
-                .andExpect(status().isNotFound());
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title")
+                        .value("Expense Not Found"))
+                .andExpect(jsonPath("$.status")
+                        .value(404))
+                .andExpect(jsonPath("$.detail")
+                        .value("Expense not found with ID: " + nonExistingId));
 
         verify(expenseService).deleteExpense(nonExistingId);
     }
@@ -329,7 +371,13 @@ public class ExpenseControllerTest {
                         post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses"));
 
         verify(expenseService, never()).createExpense(any(CreateExpenseRequest.class));
     }
@@ -351,7 +399,13 @@ public class ExpenseControllerTest {
                         post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses"));
 
         verify(expenseService, never()).createExpense(any(CreateExpenseRequest.class));
     }
@@ -374,7 +428,13 @@ public class ExpenseControllerTest {
                         post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses"));
 
         verify(expenseService, never()).createExpense(any(CreateExpenseRequest.class));
     }
@@ -396,7 +456,13 @@ public class ExpenseControllerTest {
                         post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses"));
 
         verify(expenseService, never()).createExpense(any(CreateExpenseRequest.class));
     }
@@ -419,7 +485,13 @@ public class ExpenseControllerTest {
                         post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses"));
 
         verify(expenseService, never()).createExpense(any(CreateExpenseRequest.class));
     }
@@ -441,7 +513,13 @@ public class ExpenseControllerTest {
                         post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses"));
 
         verify(expenseService, never()).createExpense(any(CreateExpenseRequest.class));
     }
@@ -464,7 +542,13 @@ public class ExpenseControllerTest {
                         put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses/" + id));
 
         verify(expenseService, never()).updateExpense(eq(id), any(UpdateExpenseRequest.class));
     }
@@ -488,7 +572,13 @@ public class ExpenseControllerTest {
                         put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses/" + id));
 
         verify(expenseService, never()).updateExpense(eq(id), any(UpdateExpenseRequest.class));
     }
@@ -511,7 +601,13 @@ public class ExpenseControllerTest {
                         put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses/" + id));
 
         verify(expenseService, never()).updateExpense(eq(id), any(UpdateExpenseRequest.class));
     }
@@ -535,7 +631,13 @@ public class ExpenseControllerTest {
                         put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses/" + id));
 
         verify(expenseService, never()).updateExpense(eq(id), any(UpdateExpenseRequest.class));
     }
@@ -558,8 +660,36 @@ public class ExpenseControllerTest {
                         put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.instance").value("/api/v1/expenses/" + id));
 
         verify(expenseService, never()).updateExpense(eq(id), any(UpdateExpenseRequest.class));
+    }
+
+    @Test
+    @DisplayName("Create expense with malformed JSON should return bad request")
+    void createExpense_withMalformedJson_shouldReturnBadRequest() throws Exception {
+        // Given
+        String jsonRequest = """
+                {
+                    "description": "Lunch"
+                    "amount": 150.00
+                }
+                """;
+
+        // When/Then
+        mockMvc.perform(
+                        post("/api/v1/expenses")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Failed to read request"));
     }
 }
