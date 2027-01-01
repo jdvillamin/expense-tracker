@@ -62,7 +62,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        post("/api/expenses")
+                        post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isCreated())
@@ -117,7 +117,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        get("/api/expenses"))
+                        get("/api/v1/expenses"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
 
@@ -164,7 +164,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        get("/api/expenses/{id}", expectedExpense.getId().intValue()))
+                        get("/api/v1/expenses/{id}", expectedExpense.getId().intValue()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id")
                         .value(expectedExpense.getId().intValue()))
@@ -195,7 +195,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        get("/api/expenses/{id}", nonExistingId))
+                        get("/api/v1/expenses/{id}", nonExistingId))
                 .andExpect(status().isNotFound());
 
         verify(expenseService).getExpenseById(eq(nonExistingId));
@@ -229,7 +229,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        put("/api/expenses/{id}", expectedExpense.getId().intValue())
+                        put("/api/v1/expenses/{id}", expectedExpense.getId().intValue())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isOk())
@@ -270,7 +270,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        put("/api/expenses/{id}", nonExistingId)
+                        put("/api/v1/expenses/{id}", nonExistingId)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isNotFound());
@@ -288,7 +288,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        delete("/api/expenses/{id}", id))
+                        delete("/api/v1/expenses/{id}", id))
                 .andExpect(status().isNoContent());
 
         verify(expenseService).deleteExpense(eq(id));
@@ -305,7 +305,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        delete("/api/expenses/{id}", nonExistingId))
+                        delete("/api/v1/expenses/{id}", nonExistingId))
                 .andExpect(status().isNotFound());
 
         verify(expenseService).deleteExpense(nonExistingId);
@@ -326,7 +326,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        post("/api/expenses")
+                        post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -348,7 +348,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        post("/api/expenses")
+                        post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -371,7 +371,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        post("/api/expenses")
+                        post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -393,7 +393,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        post("/api/expenses")
+                        post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -416,7 +416,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        post("/api/expenses")
+                        post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -438,7 +438,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        post("/api/expenses")
+                        post("/api/v1/expenses")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -461,7 +461,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        put("/api/expenses/{id}", id)
+                        put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -485,7 +485,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        put("/api/expenses/{id}", id)
+                        put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -508,7 +508,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        put("/api/expenses/{id}", id)
+                        put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -532,7 +532,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        put("/api/expenses/{id}", id)
+                        put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());
@@ -555,7 +555,7 @@ public class ExpenseControllerTest {
 
         // When/Then
         mockMvc.perform(
-                        put("/api/expenses/{id}", id)
+                        put("/api/v1/expenses/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonRequest))
                 .andExpect(status().isBadRequest());

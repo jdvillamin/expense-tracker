@@ -91,7 +91,7 @@ Windows PowerShell:
 .\mvnw.cmd spring-boot:run
 ```
 
-With the default web server configuration, the API is available at `http://localhost:8080/api/expenses`.
+With the default web server configuration, the API is available at `http://localhost:8080/api/v1/expenses`.
 
 ### Run the tests
 
@@ -118,15 +118,15 @@ The test profile uses an in-memory H2 database with schema creation and removal 
 
 ## API reference
 
-All expense endpoints are under `/api/expenses`.
+All expense endpoints are under `/api/v1/expenses`.
 
 | Method | Path | Description | Successful response |
 | --- | --- | --- | --- |
-| POST | `/api/expenses` | Create an expense | 201 Created |
-| GET | `/api/expenses` | Retrieve all expenses | 200 OK |
-| GET | `/api/expenses/{id}` | Retrieve an expense by ID | 200 OK |
-| PUT | `/api/expenses/{id}` | Update all editable expense fields | 200 OK |
-| DELETE | `/api/expenses/{id}` | Delete an expense | 204 No Content |
+| POST | `/api/v1/expenses` | Create an expense | 201 Created |
+| GET | `/api/v1/expenses` | Retrieve all expenses | 200 OK |
+| GET | `/api/v1/expenses/{id}` | Retrieve an expense by ID | 200 OK |
+| PUT | `/api/v1/expenses/{id}` | Update all editable expense fields | 200 OK |
+| DELETE | `/api/v1/expenses/{id}` | Delete an expense | 204 No Content |
 
 The API returns JSON objects for individual expenses and a JSON array for the expense collection.
 
@@ -156,7 +156,7 @@ LEISURE
 ### Create an expense
 
 ```http
-POST /api/expenses
+POST /api/v1/expenses
 Content-Type: application/json
 ```
 
@@ -188,7 +188,7 @@ The same response fields are used when retrieving or updating an expense. The id
 A quick way to retrieve the collection:
 
 ```bash
-curl http://localhost:8080/api/expenses
+curl http://localhost:8080/api/v1/expenses
 ```
 
 ### Error responses
