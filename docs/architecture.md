@@ -49,7 +49,7 @@ flowchart LR
     end
 
     User -->|"Uses"| Client
-    Client -->|"Invokes REST endpoints<br/>HTTP / JSON"| API
+    Client -->|"Invokes versioned REST endpoints<br/>HTTP / JSON"| API
 
     classDef person fill:#08427b,stroke:#052e56,color:#fff;
     classDef external fill:#64748b,stroke:#475569,color:#fff;
@@ -62,7 +62,7 @@ flowchart LR
 
 | Container | Responsibility |
 | --- | --- |
-| Expense Tracker API | Runs the REST application, handles validation and performs expense operations. |
+| Expense Tracker API | Exposes versioned REST endpoints, handles validation, performs expense operations and returns HTTP responses and problem details. |
 | Expense database | Stores expense information in the `expenses` table. |
 
 The MySQL database is accessed through JPA, Hibernate and the MySQL JDBC driver. Automated persistence tests use H2 under the test profile.
@@ -79,12 +79,12 @@ flowchart TB
 
     subgraph API["Expense Tracker API [Container: Spring Boot]"]
         direction TB
-        MVC["Spring MVC infrastructure<br/>[Component: Spring MVC, Jackson, Bean Validation]<br/>Routes requests, converts JSON and validates DTOs"]
-        Controller["Expense controller<br/>[Component: ExpenseController]<br/>Maps REST endpoints and HTTP responses"]
+        MVC["Spring MVC infrastructure<br/>[Component: Spring MVC, Jackson, Bean Validation]<br/>Routes requests, validates DTOs and renders problem details"]
+        Controller["Expense controller<br/>[Component: ExpenseController]<br/>Maps versioned REST endpoints and HTTP responses"]
         Service["Expense service<br/>[Component: ExpenseServiceImpl]<br/>Implements expense operations and maps DTOs"]
         Repository["Expense repository<br/>[Component: ExpenseRepository]<br/>Provides CRUD data access"]
         Persistence["Persistence infrastructure<br/>[Component: Spring Data JPA, Hibernate]<br/>Manages entities and executes persistence operations"]
-        Handler["Global exception handler<br/>[Component: GlobalExceptionHandler]<br/>Maps missing expenses to HTTP 404"]
+        Handler["Global exception handler<br/>[Component: GlobalExceptionHandler]<br/>Builds 404 problem details for missing expenses"]
 
         MVC -->|"Invokes mapped methods"| Controller
         MVC -->|"Resolves ExpenseNotFoundException"| Handler
@@ -112,14 +112,16 @@ flowchart TB
 
 | Component | Responsibilities |
 | --- | --- |
-| Spring MVC infrastructure | HTTP routing, JSON serialization and deserialization, request validation and exception resolution |
-| Expense controller | Defines the five expense endpoints and maps outcomes to HTTP responses |
+| Spring MVC infrastructure | HTTP routing, JSON serialization and deserialization, request validation, exception resolution and built-in problem detail responses |
+| Expense controller | Defines the five expense endpoints under `/api/v1/expenses` and maps successful outcomes to HTTP responses, including the creation `Location` header |
 | Expense service | Implements creation, retrieval, update and deletion logic, and maps expense entities to response DTOs |
 | Expense repository | Provides Spring Data JPA CRUD operations for the expense entity |
 | Persistence infrastructure | Maintains the persistence context, manages JPA operations and communicates with MySQL |
-| Global exception handler | Returns HTTP 404 for `ExpenseNotFoundException` |
+| Global exception handler | Converts `ExpenseNotFoundException` into a `ProblemDetail` with HTTP 404 and the title `Expense Not Found` |
 
-In a successful update request, the service executes inside a transaction, updates the managed expense entity and calls `flush()` before constructing the response. Missing expenses produce an `ExpenseNotFoundException`, which propagates to Spring MVC's exception-resolution mechanism.
+In a successful update request, the service executes inside a transaction, updates the managed expense entity and calls `flush()` before constructing the response. Missing expenses produce an `ExpenseNotFoundException`, which propagates to Spring MVC's exception-resolution mechanism. The global exception handler converts it into a `ProblemDetail` response. With `spring.mvc.problemdetails.enabled=true`, Spring MVC also produces problem details for built-in request errors such as validation failures and unreadable JSON. Error responses use `application/problem+json`.
+
+For successful creation, the controller returns `201 Created` with the expense response and a `Location` header pointing to `/api/v1/expenses/{id}`. Collection retrieval returns `200 OK` with a JSON array, including an empty array when no expenses exist. Deletion returns `204 No Content` with an empty body.
 
 ## Level 4 — Code Diagram
 
@@ -213,8 +215,10 @@ classDiagram
     class ExpenseNotFoundException
 
     class GlobalExceptionHandler {
-        +handleExpenseNotFound(ex)
+        +handleExpenseNotFound(ExpenseNotFoundException ex) ProblemDetail
     }
+
+    class ProblemDetail
 
     ExpenseController --> ExpenseService : constructor dependency
     ExpenseService <|.. ExpenseServiceImpl : implements
@@ -230,6 +234,7 @@ classDiagram
 
     Expense --> ExpenseCategory : categorizes
     GlobalExceptionHandler ..> ExpenseNotFoundException : handles
+    GlobalExceptionHandler ..> ProblemDetail : returns
 ```
 
 ### Design notes
@@ -240,6 +245,7 @@ classDiagram
 - The request DTOs define the fields and validation constraints of create and update requests.
 - `Expense` maps to the `expenses` table. Its data types and database constraints preserve the shape of persistent expense records.
 - `ExpenseResponse` is the returned API representation, constructed by the service.
-- `ExpenseNotFoundException` extends Java's `RuntimeException`. The global exception handler maps it to HTTP 404.
+- `ExpenseNotFoundException` extends Java's `RuntimeException`. The global exception handler returns Spring's `ProblemDetail` with HTTP 404, the title `Expense Not Found` and the exception message as its detail.
+- `ExpenseController` maps successful responses to HTTP status codes and supplies the resource URI in the `Location` header on creation.
 
 The code view omits Lombok-generated accessors and constructors for readability. See the Java source for the complete class definitions.

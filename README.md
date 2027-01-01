@@ -9,7 +9,9 @@ A REST API for tracking personal expenses. Built with Java, Spring Boot, Spring 
 - Represent monetary values with `BigDecimal`.
 - Validate incoming requests using Jakarta Bean Validation.
 - Generate expense identifiers and maintain creation and update timestamps.
-- Return HTTP 404 when an expense cannot be found.
+- Expose versioned expense endpoints under `/api/v1/expenses`.
+- Include a `Location` header when an expense is created.
+- Return structured problem details for invalid requests and missing expenses.
 - Test controller, service and persistence behavior independently.
 
 ## Technology stack
@@ -111,7 +113,7 @@ The test profile uses an in-memory H2 database with schema creation and removal 
 
 | Test class | Coverage |
 | --- | --- |
-| `ExpenseControllerTest` | HTTP responses, request mapping and validation |
+| `ExpenseControllerTest` | HTTP status codes, response bodies, creation location, request validation and problem details |
 | `ExpenseServiceImplTest` | Business operations and repository interactions |
 | `ExpenseRepositoryTest` | Persistence, constraints and timestamps |
 | `ExpenseTrackerApplicationTests` | Application context startup |
@@ -122,13 +124,13 @@ All expense endpoints are under `/api/v1/expenses`.
 
 | Method | Path | Description | Successful response |
 | --- | --- | --- | --- |
-| POST | `/api/v1/expenses` | Create an expense | 201 Created |
+| POST | `/api/v1/expenses` | Create an expense | 201 Created with `Location` header |
 | GET | `/api/v1/expenses` | Retrieve all expenses | 200 OK |
 | GET | `/api/v1/expenses/{id}` | Retrieve an expense by ID | 200 OK |
 | PUT | `/api/v1/expenses/{id}` | Update all editable expense fields | 200 OK |
-| DELETE | `/api/v1/expenses/{id}` | Delete an expense | 204 No Content |
+| DELETE | `/api/v1/expenses/{id}` | Delete an expense | 204 No Content with an empty body |
 
-The API returns JSON objects for individual expenses and a JSON array for the expense collection.
+Successful responses return JSON objects for individual expenses and a JSON array for the expense collection. An empty collection returns `200 OK` with `[]`. Creating an expense includes a `Location` header with the URI of the new resource. Deleting an expense returns `204 No Content` with an empty response body.
 
 ### Expense request
 
@@ -169,7 +171,13 @@ Content-Type: application/json
 }
 ```
 
-Expected response shape with illustrative generated values (`201 Created`):
+Expected response with illustrative generated values:
+
+```http
+HTTP/1.1 201 Created
+Location: /api/v1/expenses/1
+Content-Type: application/json
+```
 
 ```json
 {
@@ -198,7 +206,31 @@ curl http://localhost:8080/api/v1/expenses
 | 400 Bad Request | Invalid request data, malformed JSON or an incompatible parameter |
 | 404 Not Found | An expense with the requested ID does not exist |
 
-The current global exception handler returns an empty 404 response for missing expenses. Validation failures are handled by Spring MVC.
+The API uses Spring's `ProblemDetail` to return structured error responses in the `application/problem+json` media type. The `spring.mvc.problemdetails.enabled=true` setting enables problem details for built-in Spring MVC exceptions, including request validation failures and malformed JSON. The global exception handler provides a custom problem detail for missing expenses.
+
+For example, requesting an expense that does not exist returns `404 Not Found` with a response such as:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Expense Not Found",
+  "status": 404,
+  "detail": "Expense not found with ID: 999",
+  "instance": "/api/v1/expenses/999"
+}
+```
+
+Invalid create or update requests return `400 Bad Request`. The response contains the error title, HTTP status, detail message and request URI. For example, malformed JSON in a create request returns:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Failed to read request",
+  "instance": "/api/v1/expenses"
+}
+```
 
 ## Project structure
 
@@ -227,4 +259,4 @@ src/
 
 ## Development roadmap
 
-The current application supports local personal expense tracking. Planned improvements include structured API errors, filtering and pagination, spending summaries, schema migrations, API documentation, authentication and expense ownership. A separate frontend will consume the API as the application evolves.
+The current application supports local personal expense tracking. Planned improvements include filtering and pagination, spending summaries, schema migrations, API documentation, authentication and expense ownership. A separate frontend will consume the API as the application evolves.
