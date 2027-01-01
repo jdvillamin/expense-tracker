@@ -1,6 +1,7 @@
 package com.isaac.expensetracker.exception;
 
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -8,7 +9,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ExpenseNotFoundException.class)
-    public ResponseEntity<Void> handleExpenseNotFound(ExpenseNotFoundException ex) {
-        return ResponseEntity.notFound().build();
+    public ProblemDetail handleExpenseNotFound(ExpenseNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Expense Not Found");
+        return problem;
     }
 }
